@@ -4,3 +4,14 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 .env*.local
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+backend/data/*.db
+
+# Système
+.DS_Store
+Thumbs.db
