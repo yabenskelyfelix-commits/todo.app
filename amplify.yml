@@ -1,0 +1,32 @@
+# ------------------------------------------------------------------
+# Script de déploiement AWS Amplify Hosting — frontend Next.js
+# Le dépôt contient backend/ et frontend/ : c'est un « monorepo ».
+# Amplify ne construit et ne déploie que le dossier frontend/.
+# ------------------------------------------------------------------
+version: 1
+applications:
+  - appRoot: frontend            # doit être identique à AMPLIFY_MONOREPO_APP_ROOT
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            # Next.js 16 demande Node.js 20.9 ou plus récent
+            - nvm install 22
+            - nvm use 22
+            - node -v
+            # Installe exactement les versions du package-lock.json
+            - npm ci
+        build:
+          commands:
+            # Adresse de l'API, définie dans la console Amplify
+            # (Hosting > Environment variables > NEXT_PUBLIC_API_URL)
+            - echo "NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL" >> .env.production
+            - npm run build
+      artifacts:
+        baseDirectory: .next     # dossier produit par « npm run build »
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*
+          - .next/cache/**/*
