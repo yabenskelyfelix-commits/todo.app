@@ -1,13 +1,14 @@
 export type PriorityType = "normale" | "haute";
 export type CategoryType = "Travail" | "Perso" | "Études";
 export type FilterByType = "all" | "todo" | "done";
+export type TaskStatusType = "todo" | "in_progress" | "done";
 
 export interface Task {
   id: number;
   title: string;
   description: string | null;
   completed: boolean;
-  status: "todo" | "in_progress" | "done";
+  status: TaskStatusType;
   priority: PriorityType;
   category: CategoryType;
   due_date: string | null;
@@ -27,23 +28,68 @@ export interface TaskUpdateInput {
   title?: string;
   description?: string | null;
   completed?: boolean;
+  status?: TaskStatusType;
   priority?: PriorityType;
   category?: CategoryType;
   due_date?: string | null;
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
+).replace(/\/$/, "");
 
-async function handleResponse<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Erreur HTTP ${res.status}`);
+function formatErrorMessage(rawText: string, status: number): string {
+  try {
+    const parsed = JSON.parse(rawText);
+    if (Array.isArray(parsed?.detail) && parsed.detail.length > 0) {
+      return parsed.detail
+        .map((item: { loc?: string[]; msg?: string; type?: string }) => {
+          const field = item.loc?.[item.loc.length - 1];
+          if (item.type === "string_too_long" && field === "title") {
+            return "Le titre ne doit pas dépasser 255 caractères.";
+          }
+          return field ? `${field} : ${item.msg}` : item.msg || "Données invalides";
+        })
+        .join(" | ");
+    }
+    if (typeof parsed?.detail === "string") {
+      return parsed.detail;
+    }
+  } catch {
+    // Texte brut non-JSON
   }
-  if (res.status === 204) {
-    return undefined as T;
+  return rawText || `Erreur HTTP ${status}`;
+}
+
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      cache: "no-store",
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init?.headers || {}),
+      },
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(formatErrorMessage(text, res.status));
+    }
+
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new Error(
+        `Impossible de contacter l'API (${API_BASE_URL}). Vérifie que FastAPI est démarré.`
+      );
+    }
+    throw err;
   }
-  return res.json() as Promise<T>;
 }
 
 export async function fetchTasks(params?: {
@@ -57,36 +103,28 @@ export async function fetchTasks(params?: {
   if (params?.category) search.set("category", params.category);
 
   const query = search.toString() ? `?${search.toString()}` : "";
-  const res = await fetch(`${API_BASE_URL}/api/tasks${query}`, {
-    cache: "no-store",
-  });
-  return handleResponse<Task[]>(res);
+  return apiRequest<Task[]>(`/api/tasks${query}`);
 }
 
 export async function createTask(payload: TaskCreateInput): Promise<Task> {
-  const res = await fetch(`${API_BASE_URL}/api/tasks`, {
+  return apiRequest<Task>("/api/tasks", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return handleResponse<Task>(res);
 }
 
 export async function updateTask(
   id: number,
   payload: TaskUpdateInput
 ): Promise<Task> {
-  const res = await fetch(`${API_BASE_URL}/api/tasks/${id}`, {
+  return apiRequest<Task>(`/api/tasks/${id}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return handleResponse<Task>(res);
 }
 
 export async function deleteTask(id: number): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/api/tasks/${id}`, {
+  return apiRequest<void>(`/api/tasks/${id}`, {
     method: "DELETE",
   });
-  return handleResponse<void>(res);
 }
