@@ -19,7 +19,7 @@ app.add_middleware(
     CORSMiddleware,
     # Adresses autorisées à appeler l'API, séparées par des virgules.
     # Sur Railway : variable CORS_ORIGINS = adresse du site Amplify.
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=os.getenv("CORS_ORIGINS", "https://mellow-playfulness-production-a721577d.up.railway.app").split(","),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
