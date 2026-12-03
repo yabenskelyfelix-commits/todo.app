@@ -795,7 +795,9 @@ export default function HomePage() {
               type="button"
               onClick={() => setViewMode("list")}
               className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 font-medium cursor-pointer ${
-                viewMode === "list" ? accent.button : "text-slate-600 hover:bg-slate-50"
+                viewMode === "list"
+                  ? accent.button
+                  : "text-slate-600 hover:bg-slate-50"
               }`}
             >
               <ListTodo className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1139,7 +1141,7 @@ export default function HomePage() {
         breakMinutes={breakMinutes}
         onClose={() => setDrawerOpen(false)}
         onChangePreferences={setPreferences}
-        onChangeTimerDurations={(f, b) => {
+        onChangeTimerDurations={(f: number, b: number) => {
           setFocusMinutes(f);
           setBreakMinutes(b);
         }}
