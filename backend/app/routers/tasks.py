@@ -1,3 +1,4 @@
+import logging
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session, select
@@ -6,6 +7,7 @@ from app.database import get_session
 from app.models.task import Task, TaskCreate, TaskRead, TaskUpdate, utc_now
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
+logger = logging.getLogger("todo.tasks")
 
 
 @router.get("", response_model=list[TaskRead])
@@ -28,7 +30,9 @@ def list_tasks(
         statement = statement.where(Task.category == category)
 
     statement = statement.order_by(Task.created_at.desc())
-    return session.exec(statement).all()
+    results = session.exec(statement).all()
+    logger.debug("Liste envoyée : %d tâche(s), filtre=%s", len(results), filter_by)
+    return results
 
 
 @router.post("", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
@@ -37,6 +41,7 @@ def create_task(payload: TaskCreate, session: Session = Depends(get_session)):
     session.add(task)
     session.commit()
     session.refresh(task)
+    logger.info("Tâche créée : id=%s, titre=%r", task.id, task.title)
     return task
 
 
@@ -48,6 +53,7 @@ def update_task(
 ):
     task = session.get(Task, task_id)
     if not task:
+        logger.warning("Modification refusée : tâche %s introuvable", task_id)
         raise HTTPException(status_code=404, detail="Tâche introuvable")
 
     updates = payload.model_dump(exclude_unset=True)
@@ -65,6 +71,7 @@ def update_task(
     session.add(task)
     session.commit()
     session.refresh(task)
+    logger.info("Tâche %s modifiée : %s", task_id, ", ".join(updates))
     return task
 
 
@@ -72,7 +79,9 @@ def update_task(
 def delete_task(task_id: int, session: Session = Depends(get_session)):
     task = session.get(Task, task_id)
     if not task:
+        logger.warning("Suppression refusée : tâche %s introuvable", task_id)
         raise HTTPException(status_code=404, detail="Tâche introuvable")
 
     session.delete(task)
     session.commit()
+    logger.info("Tâche %s supprimée", task_id)
