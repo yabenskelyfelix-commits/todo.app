@@ -1,5 +1,6 @@
 export type ThemeMode = "light" | "dark";
 export type AccentColor = "blue" | "emerald" | "violet" | "amber";
+export type SortByType = "default" | "priority" | "due_date";
 
 export interface Subtask {
   id: string;
@@ -19,6 +20,8 @@ export interface UserPreferences {
   compactMode: boolean;
   maxTasksPerDay: number;
   maxEstimatedMinutesPerDay: number;
+  sortBy: SortByType;
+  showPomodoroAndOverload: boolean;
 }
 
 export type TaskExtrasMap = Record<number, TaskExtra>;
@@ -32,6 +35,8 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   compactMode: false,
   maxTasksPerDay: 4,
   maxEstimatedMinutesPerDay: 120,
+  sortBy: "default",
+  showPomodoroAndOverload: true,
 };
 
 export const DEFAULT_TASK_EXTRA: TaskExtra = {
@@ -110,6 +115,17 @@ export function loadPreferences(): UserPreferences {
         parsed.maxEstimatedMinutesPerDay >= 15
           ? parsed.maxEstimatedMinutesPerDay
           : DEFAULT_PREFERENCES.maxEstimatedMinutesPerDay,
+      theme: parsed.theme === "dark" ? "dark" : "light",
+      sortBy:
+        parsed.sortBy === "priority" || parsed.sortBy === "due_date"
+          ? parsed.sortBy
+          : "default",
+      showPomodoroAndOverload:
+        typeof parsed.showPomodoroAndOverload === "boolean"
+          ? parsed.showPomodoroAndOverload
+          : true,
+      compactMode:
+        typeof parsed.compactMode === "boolean" ? parsed.compactMode : false,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
