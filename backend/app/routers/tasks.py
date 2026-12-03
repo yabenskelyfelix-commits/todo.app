@@ -1,6 +1,10 @@
 import logging
+import os
+from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlmodel import Session, select
 
 from app.database import get_session
@@ -8,6 +12,28 @@ from app.models.task import Task, TaskCreate, TaskRead, TaskUpdate, utc_now
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 logger = logging.getLogger("todo.tasks")
+
+# --- Images des tâches -------------------------------------------------
+MAX_FILE_SIZE = 3 * 1024 * 1024  # 3 Mo
+ALLOWED_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+
+# Par défaut ./data/uploads, soit /app/data/uploads dans le conteneur :
+# ce dossier est sur le volume Railway, les images survivent aux déploiements.
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "./data/uploads"))
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _delete_image_file(image_url: Optional[str]) -> None:
+    """Supprime le fichier d'une image locale (/uploads/...), s'il existe."""
+    if not image_url or not image_url.startswith("/uploads/"):
+        return
+    old_path = UPLOAD_DIR / Path(image_url).name
+    old_path.unlink(missing_ok=True)
 
 
 @router.get("", response_model=list[TaskRead])
@@ -82,6 +108,52 @@ def delete_task(task_id: int, session: Session = Depends(get_session)):
         logger.warning("Suppression refusée : tâche %s introuvable", task_id)
         raise HTTPException(status_code=404, detail="Tâche introuvable")
 
+    image_url = task.image_url
     session.delete(task)
     session.commit()
+    _delete_image_file(image_url)
     logger.info("Tâche %s supprimée", task_id)
+
+
+@router.post("/{task_id}/image", response_model=TaskRead)
+async def upload_task_image(
+    task_id: int,
+    file: UploadFile = File(...),
+    session: Session = Depends(get_session),
+):
+    task = session.get(Task, task_id)
+    if not task:
+        logger.warning("Image refusée : tâche %s introuvable", task_id)
+        raise HTTPException(status_code=404, detail="Tâche introuvable")
+
+    if file.content_type not in ALLOWED_TYPES:
+        logger.warning("Image refusée pour la tâche %s : format %s", task_id, file.content_type)
+        raise HTTPException(
+            status_code=400,
+            detail="Format non supporté (JPG, PNG, WEBP ou GIF uniquement).",
+        )
+
+    content = await file.read()
+    if len(content) == 0:
+        raise HTTPException(status_code=400, detail="Fichier vide.")
+    if len(content) > MAX_FILE_SIZE:
+        logger.warning("Image refusée pour la tâche %s : %d octets", task_id, len(content))
+        raise HTTPException(
+            status_code=400,
+            detail="Image trop volumineuse (maximum 3 Mo).",
+        )
+
+    # Supprimer l'ancienne image si elle existait
+    _delete_image_file(task.image_url)
+
+    ext = ALLOWED_TYPES[file.content_type]
+    filename = f"{task_id}_{uuid4().hex}{ext}"
+    (UPLOAD_DIR / filename).write_bytes(content)
+
+    task.image_url = f"/uploads/{filename}"
+    task.updated_at = utc_now()
+    session.add(task)
+    session.commit()
+    session.refresh(task)
+    logger.info("Image ajoutée à la tâche %s : %s (%d Ko)", task_id, filename, len(content) // 1024)
+    return task

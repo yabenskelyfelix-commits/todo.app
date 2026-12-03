@@ -37,6 +37,8 @@ class TaskBase(SQLModel):
     priority: str = Field(default=PriorityEnum.normale.value)
     category: str = Field(default=CategoryEnum.travail.value)
     due_date: Optional[datetime] = None
+    # Image de la tâche : une URL (https://...) ou une image encodée (data:image/...)
+    image_url: Optional[str] = None
 
 
 class Task(TaskBase, table=True):
@@ -51,6 +53,7 @@ class TaskCreate(SQLModel):
     priority: PriorityLiteral = "normale"
     category: CategoryLiteral = "Travail"
     due_date: Optional[datetime] = None
+    image_url: Optional[str] = None
 
 
 class TaskUpdate(SQLModel):
@@ -61,6 +64,7 @@ class TaskUpdate(SQLModel):
     priority: Optional[PriorityLiteral] = None
     category: Optional[CategoryLiteral] = None
     due_date: Optional[datetime] = None
+    image_url: Optional[str] = None
 
 
 class TaskRead(SQLModel):
@@ -72,5 +76,6 @@ class TaskRead(SQLModel):
     priority: PriorityLiteral
     category: CategoryLiteral
     due_date: Optional[datetime] = None
+    image_url: Optional[str] = None
     created_at: datetime
     updated_at: datetime

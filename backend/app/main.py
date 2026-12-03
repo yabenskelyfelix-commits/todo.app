@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
 from app.logging_config import setup_logging
@@ -74,6 +75,9 @@ async def log_requests(request: Request, call_next):
 
 
 app.include_router(tasks.router)
+
+# Les images envoyées sont servies à l'adresse /uploads/<nom-du-fichier>
+app.mount("/uploads", StaticFiles(directory=str(tasks.UPLOAD_DIR)), name="uploads")
 
 
 @app.get("/health")
