@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app.database import init_db
 from app.logging_config import setup_logging
 from app.routers import tasks
+from .routers import auth, forum
 
 setup_logging()
 logger = logging.getLogger("todo.api")
@@ -24,13 +25,13 @@ async def lifespan(_: FastAPI):
     logger.info("API arrêtée")
 
 
-app = FastAPI(title="Todo API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="To-Do & Forum API", version="1.1.0", lifespan=lifespan)
 
 # Adresses autorisées à appeler l'API, séparées par des virgules.
 # Sur Railway : variable CORS_ORIGINS. Par défaut : le site Railway + le local.
 CORS_ORIGINS = os.getenv(
     "CORS_ORIGINS",
-    "https://mellow-playfulness-production-a721577d.up.railway.app,"
+    "https://frontend-production-92fb137a.up.railway.app",
     "http://localhost:3000",
 ).split(",")
 
@@ -75,6 +76,8 @@ async def log_requests(request: Request, call_next):
 
 
 app.include_router(tasks.router)
+app.include_router(auth.router)
+app.include_router(forum.router)
 
 # Les images envoyées sont servies à l'adresse /uploads/<nom-du-fichier>
 app.mount("/uploads", StaticFiles(directory=str(tasks.UPLOAD_DIR)), name="uploads")
