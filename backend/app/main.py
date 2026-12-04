@@ -10,8 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
 from app.logging_config import setup_logging
-from app.routers import tasks
-from .routers import auth, forum
+from app.routers import auth, forum, tasks
 
 setup_logging()
 logger = logging.getLogger("todo.api")
@@ -28,16 +27,22 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="To-Do & Forum API", version="1.1.0", lifespan=lifespan)
 
 # Adresses autorisées à appeler l'API, séparées par des virgules.
-# Sur Railway : variable CORS_ORIGINS. Par défaut : le site Railway + le local.
-CORS_ORIGINS = os.getenv(
-    "CORS_ORIGINS",
-    "https://frontend-production-92fb137a.up.railway.app",
-    "http://localhost:3000",
-).split(",")
+# Sur Railway : variable CORS_ORIGINS. Par défaut : les sites Railway + le local.
+default_origins = (
+    "https://mellow-playfulness-production-a721577d.up.railway.app,"
+    "https://frontend-production-92fb137a.up.railway.app,"
+    "http://localhost:3000,"
+    "http://127.0.0.1:3000"
+)
+cors_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", default_origins).split(",")
+    if origin.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in CORS_ORIGINS],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
