@@ -39,11 +39,21 @@ export interface TaskUpdateInput {
   image_url?: string | null;
 }
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
-).replace(/\/$/, "");
+// Adresse du backend. Si elle est écrite sans "http(s)://" (ex. dans la
+// variable Railway), le navigateur la prendrait pour un chemin du site
+// lui-même et recevrait la page 404 du frontend : on ajoute https://.
+function normalizeApiUrl(raw: string | undefined): string {
+  const value = (raw || "http://127.0.0.1:8000").trim().replace(/\/+$/, "");
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+const API_BASE_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
 
 function formatErrorMessage(rawText: string, status: number): string {
+  // Une page HTML au lieu de JSON : ce n'est pas l'API qui a répondu
+  if (/^\s*<!doctype html|^\s*<html/i.test(rawText)) {
+    return `L'API ne répond pas à l'adresse ${API_BASE_URL} (erreur ${status}). Vérifie la variable NEXT_PUBLIC_API_URL : elle doit contenir l'adresse du backend, avec https://.`;
+  }
   try {
     const parsed = JSON.parse(rawText);
     if (Array.isArray(parsed?.detail) && parsed.detail.length > 0) {
