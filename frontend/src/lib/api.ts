@@ -208,3 +208,6 @@ export function getTaskImageUrl(imageUrl: string | null): string | null {
   }
   return `${API_BASE_URL}${imageUrl.startsWith("/") ? "" : "/"}${imageUrl}`;
 }
+
+// Authentification et forum (fichier séparé : il a son propre API_BASE_URL)
+export * from "./authApi";
