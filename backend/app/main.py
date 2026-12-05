@@ -29,8 +29,7 @@ app = FastAPI(title="To-Do & Forum API", version="1.1.0", lifespan=lifespan)
 # Adresses autorisées à appeler l'API, séparées par des virgules.
 # Sur Railway : variable CORS_ORIGINS. Par défaut : les sites Railway + le local.
 default_origins = (
-    "https://mellow-playfulness-production-a721577d.up.railway.app,"
-    "https://frontend-production-92fb137a.up.railway.app,"
+    "https://frontendd-production-d58bd1c1.up.railway.app/,"
     "http://localhost:3000,"
     "http://127.0.0.1:3000"
 )
